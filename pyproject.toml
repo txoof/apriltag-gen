@@ -1,0 +1,26 @@
+[project]
+name = "apriltag-gen"
+version = "0.1.0"
+description = "Print-ready, true-to-size AprilTag sheets as PDF"
+readme = "README.md"
+authors = [
+    { name = "Aaron Ciuffo", email = "aaron.ciuffo@gmail.com" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "moms-apriltag>=2023.1.15",
+    "numpy>=2.4.6",
+    "reportlab>=5.0.1",
+]
+
+[project.scripts]
+apriltag-gen = "apriltag_gen:main"
+
+[build-system]
+requires = ["uv_build>=0.12.8,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]

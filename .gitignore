@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Test caches
+.pytest_cache/
+
+# NFS silly-rename stubs: a file deleted while still held open on an NFS
+# mount. They appear and vanish on their own and are never source.
+.nfs.*
+
+# AppleDouble resource forks, left when the PDFs are copied via a Mac to get
+# them to a printer -- which Part 1 of chamber-setup.md tells you to do.
+._*
+.DS_Store

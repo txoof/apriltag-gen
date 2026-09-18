@@ -1,0 +1,70 @@
+# apriltag-gen
+
+Generates a print-ready PDF of AprilTags at a known physical size, with a
+measuring scale on the first page so you can confirm the printer did not
+rescale the sheet.
+
+## Usage
+
+```
+uv run apriltag-gen                                  # 36h11, 30 mm, A4, one page from id 0
+uv run apriltag-gen --start 0 --end 99               # ids 0..99 over as many pages as needed
+uv run apriltag-gen -f 25h9 -s 1in -U -o tags.pdf    # 25h9 at 1 inch on 8.5x11
+uv run apriltag-gen -A 3 --landscape                 # A3 landscape
+uv run apriltag-gen --list-families
+```
+
+Defaults are 36h11, 30 mm, A4, starting at id 0, and enough tags to fill
+one page.
+
+| flag | meaning |
+| --- | --- |
+| `-f, --family` | `16h5`, `25h9`, `36h10`, `36h11` (the `tag` prefix is optional) |
+| `-s, --size` | width of the black outer square: `30mm`, `1.5in`, `3cm`, `30` (bare = mm) |
+| `--start`, `--end` | inclusive range of tag ids |
+| `-p, --paper` | `a0`..`a6`, `letter`, `half-letter`, `legal`, `tabloid` |
+| `-A N` | A-series shorthand, `-A 4` means A4 |
+| `-U` | 8.5 x 11 inch (US Letter) |
+| `--landscape` | rotate the page |
+| `--margin`, `--gap` | page margin, and whitespace around each tag |
+| `--no-labels`, `--no-cut-guides`, `--no-ruler` | drop the decorations |
+| `-o, --output` | output path (default derived from the options) |
+
+## What "30 mm" measures
+
+The **black outer square**, not the white margin around it. That is the
+dimension AprilTag detectors mean by `tag_size`, so the number you asked for
+here is the number you feed the detector.
+
+```
+   +---------------+
+   |  #########    |   <- white quiet zone, one cell wide, added outside
+   |  #.#..##.#    |
+   |  #..#.#..#    |
+   |  #########    |
+   +---------------+
+      |<- 30mm ->|      black outer square
+```
+
+`--gap` defaults to one tag cell (3.75 mm for a 30 mm 36h11 tag), which is the
+quiet zone the detector expects. Neighbouring tags are therefore two gaps
+apart. Raising it costs tags per page; lowering it below one cell risks
+detection failures.
+
+## Printing
+
+Print at 100% / actual size. Turn off "fit to page", "shrink oversized pages"
+and "scale to paper" — every one of them silently changes the tag size. Then
+put a ruler on page 1: if the scale reads true in both mm and inches, the tags
+are the size the header claims.
+
+## Tests
+
+```
+uv run pytest -q
+```
+
+The geometry tests read the rectangles back out of the generated PDF and
+assert the printed sizes to within a micron, rather than trusting the layout
+arithmetic. `tests/test_tags.py` pins 36h11 id 0 against the published
+codeword `0xd5d628584` so an upstream change cannot alter what gets printed.
