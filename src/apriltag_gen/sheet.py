@@ -15,8 +15,14 @@ HEADER_HEIGHT_MM = 10.0
 FOOTER_HEIGHT_MM = 6.0
 RULER_BLOCK_MM = 34.0
 LABEL_HEIGHT_MM = 3.6
+TITLE_LINE_MM = 4.2  # extra header height for the optional title line
 
 GUIDE_GREY = 0.78
+
+
+def header_reserved_mm(title):
+    """Header height to reserve at the top of a page, given an optional title."""
+    return HEADER_HEIGHT_MM + (TITLE_LINE_MM if title else 0.0)
 
 
 @dataclass(frozen=True)
@@ -190,21 +196,29 @@ def draw_ruler(pdf, x_mm, y_mm, width_mm):
 
 
 def draw_header(pdf, page_mm, margin_mm, family, tag_mm, paper_name,
-                first_id, last_id, page_number, page_total):
+                first_id, last_id, page_number, page_total, title=None):
     page_w, page_h = page_mm
     top = page_h - margin_mm
     pdf.saveState()
     pdf.setFillGray(0.0)
+
+    y = top - 3.2
+    if title:
+        pdf.setFont("Helvetica-Bold", 10)
+        pdf.drawString(mm_to_pt(margin_mm), mm_to_pt(y), title)
+        y -= TITLE_LINE_MM
+
     pdf.setFont("Helvetica-Bold", 9)
     pdf.drawString(
-        mm_to_pt(margin_mm), mm_to_pt(top - 3.2),
+        mm_to_pt(margin_mm), mm_to_pt(y),
         f"AprilTag {family.removeprefix('tag')} — {tag_mm:g} mm black square "
         f"— ids {first_id}–{last_id} — {paper_name} "
         f"— page {page_number} of {page_total}",
     )
+    y -= 4.2
     pdf.setFont("Helvetica", 7)
     pdf.drawString(
-        mm_to_pt(margin_mm), mm_to_pt(top - 7.4),
+        mm_to_pt(margin_mm), mm_to_pt(y),
         "PRINT AT 100% / ACTUAL SIZE. Turn off 'fit to page', 'shrink oversized "
         "pages' and 'scale to paper'. Size is measured across the black square, "
         "not the white margin.",
@@ -242,13 +256,14 @@ def paginate(tag_ids, first_page_capacity, page_capacity):
 
 
 def build_pdf(path, family, tag_ids, tag_mm, gap_mm, margin_mm, page_mm,
-              paper_name, label=True, guides=True, ruler=True):
+              paper_name, label=True, guides=True, ruler=True, title=None):
     """Write the sheet and return (page_count, first_page_grid, other_grid)."""
-    reserved_first = HEADER_HEIGHT_MM + (RULER_BLOCK_MM if ruler else 0.0)
+    header_mm = header_reserved_mm(title)
+    reserved_first = header_mm + (RULER_BLOCK_MM if ruler else 0.0)
     first_grid = plan_grid(page_mm, tag_mm, gap_mm, margin_mm, label,
                            reserved_first)
     other_grid = plan_grid(page_mm, tag_mm, gap_mm, margin_mm, label,
-                           HEADER_HEIGHT_MM)
+                           header_mm)
 
     pages = paginate(tag_ids, first_grid.capacity, other_grid.capacity)
 
@@ -259,9 +274,9 @@ def build_pdf(path, family, tag_ids, tag_mm, gap_mm, margin_mm, page_mm,
     for index, ids in enumerate(pages):
         grid = first_grid if index == 0 else other_grid
         draw_header(pdf, page_mm, margin_mm, family, tag_mm, paper_name,
-                    ids[0], ids[-1], index + 1, len(pages))
+                    ids[0], ids[-1], index + 1, len(pages), title=title)
         if index == 0 and ruler:
-            draw_ruler(pdf, margin_mm, page_mm[1] - margin_mm - HEADER_HEIGHT_MM,
+            draw_ruler(pdf, margin_mm, page_mm[1] - margin_mm - header_mm,
                        page_mm[0] - 2 * margin_mm)
         for slot, tag_id in enumerate(ids):
             draw_block(pdf, family, tag_id, grid,

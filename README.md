@@ -11,6 +11,8 @@ uv run apriltag-gen                                  # 36h11, 30 mm, A4, one pag
 uv run apriltag-gen --start 0 --end 99               # ids 0..99 over as many pages as needed
 uv run apriltag-gen -f 25h9 -s 1in -U -o tags.pdf    # 25h9 at 1 inch on 8.5x11
 uv run apriltag-gen -A 3 --landscape                 # A3 landscape
+uv run apriltag-gen --title "Corner Set A" --end 3   # title on every page,
+                                                      # -> apriltags-36h11-30mm-a4-0-3-corner-set-a.pdf
 uv run apriltag-gen --list-families
 ```
 
@@ -29,6 +31,7 @@ one page.
 | `--margin`, `--gap` | page margin, and whitespace around each tag |
 | `--no-labels`, `--no-cut-guides`, `--no-ruler` | drop the decorations |
 | `-m, --manifest [PATH]` | also write a JSON manifest of each tag's real-world x/y/size in mm (default path: the output PDF's name with `.manifest.json`) |
+| `-t, --title` | optional title printed at the top of every page, and slugified into the default output filename |
 | `-o, --output` | output path (default derived from the options) |
 
 ## What "30 mm" measures

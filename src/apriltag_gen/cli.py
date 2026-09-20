@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import manifest as manifest_mod
 from . import paper, sheet, tags
+from .slug import slugify
 from .units import parse_length
 
 DEFAULT_FAMILY = "36h11"
@@ -70,6 +71,11 @@ def build_parser():
         help="white space around each tag (default: one tag cell, which is "
              "the quiet zone AprilTag detection expects)",
     )
+    parser.add_argument(
+        "-t", "--title", default=None,
+        help="optional title printed at the top of every page; also "
+             "slugified into the default output filename",
+    )
     parser.add_argument("-o", "--output", default=None,
                         help="output PDF path (default: derived from options)")
     parser.add_argument(
@@ -97,11 +103,15 @@ def resolve_paper(args):
     return args.paper or DEFAULT_PAPER
 
 
-def default_output(family, tag_mm, paper_name, first, last):
-    return Path(
+def default_output(family, tag_mm, paper_name, first, last, title=None):
+    stem = (
         f"apriltags-{family.removeprefix('tag')}-{tag_mm:g}mm-"
-        f"{paper_name}-{first}-{last}.pdf"
+        f"{paper_name}-{first}-{last}"
     )
+    slug = slugify(title) if title else ""
+    if slug:
+        stem = f"{stem}-{slug}"
+    return Path(f"{stem}.pdf")
 
 
 def main(argv=None):
@@ -122,6 +132,9 @@ def main(argv=None):
         print(f"apriltag-gen: {error}", file=sys.stderr)
         return 2
 
+    title = args.title.strip() if args.title else None
+    title = title or None
+
     cells = len(tags.tag_bits(family, 0))
     gap_mm = parse_length(args.gap) if args.gap else tag_mm / cells
 
@@ -132,7 +145,7 @@ def main(argv=None):
         return 2
 
     if args.end is None:
-        reserved = sheet.HEADER_HEIGHT_MM + (
+        reserved = sheet.header_reserved_mm(title) + (
             sheet.RULER_BLOCK_MM if args.ruler else 0.0
         )
         grid = sheet.plan_grid(page_mm, tag_mm, gap_mm, margin_mm,
@@ -156,13 +169,14 @@ def main(argv=None):
 
     tag_ids = list(range(args.start, end + 1))
     output = Path(args.output) if args.output else default_output(
-        family, tag_mm, paper_name, args.start, end
+        family, tag_mm, paper_name, args.start, end, title
     )
 
     try:
         pages, first_grid, other_grid = sheet.build_pdf(
             output, family, tag_ids, tag_mm, gap_mm, margin_mm, page_mm,
             paper_name, label=args.labels, guides=args.guides, ruler=args.ruler,
+            title=title,
         )
     except ValueError as error:
         print(f"apriltag-gen: {error}", file=sys.stderr)

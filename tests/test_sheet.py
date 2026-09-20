@@ -217,6 +217,29 @@ def test_every_page_carries_the_header(tmp_path):
     assert text.count("page 2 of 2") == 2
 
 
+def test_title_appears_on_every_page(tmp_path):
+    path, pages, *_ = build(tmp_path, range(0, 55), title="Calibration Sheet A")
+    text = open(path, "rb").read().decode("latin-1")
+    assert pages == 2
+    assert text.count("Calibration Sheet A") == 2
+
+
+def test_no_title_means_no_title_text(tmp_path):
+    path, *_ = build(tmp_path, [0])
+    text = open(path, "rb").read().decode("latin-1")
+    assert "Calibration" not in text
+
+
+def test_title_reserves_exactly_one_extra_line_of_header_space(tmp_path):
+    _, _, plain_first, plain_other = build(tmp_path, [0])
+    _, _, titled_first, titled_other = build(
+        tmp_path, [0], title="Calibration Sheet A")
+    assert plain_first.top_y_mm - titled_first.top_y_mm == pytest.approx(
+        sheet.TITLE_LINE_MM, abs=TOL)
+    assert plain_other.top_y_mm - titled_other.top_y_mm == pytest.approx(
+        sheet.TITLE_LINE_MM, abs=TOL)
+
+
 def test_labels_name_every_tag(tmp_path):
     path, *_ = build(tmp_path, [0, 7, 41])
     text = open(path, "rb").read().decode("latin-1")

@@ -129,6 +129,30 @@ def test_manifest_flag_with_no_path_derives_one_from_the_output(tmp_path):
     assert sorted(t["id"] for t in data["tags"]) == [0, 1, 2]
 
 
+def test_title_is_slugified_into_the_default_filename(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["--end", "2", "--title", "Corner Set A (rev. 2)!"]) == 0
+    assert (tmp_path
+            / "apriltags-36h11-30mm-a4-0-2-corner-set-a-rev-2.pdf").exists()
+
+
+def test_title_does_not_affect_an_explicit_output_path(tmp_path):
+    code, path = run(tmp_path, "--end", "2", "--title", "Corner Set A")
+    assert code == 0
+    assert path.exists()  # explicit -o from the run() helper, no slug appended
+
+
+def test_title_appears_in_the_generated_pdf(tmp_path):
+    _, path = run(tmp_path, "--end", "2", "--title", "Corner Set A")
+    assert "Corner Set A" in open(path, "rb").read().decode("latin-1")
+
+
+def test_blank_title_is_ignored(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["--end", "2", "--title", "   "]) == 0
+    assert (tmp_path / "apriltags-36h11-30mm-a4-0-2.pdf").exists()
+
+
 def test_manifest_flag_with_explicit_path(tmp_path):
     import json
 
