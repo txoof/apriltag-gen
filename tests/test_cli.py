@@ -114,3 +114,27 @@ def test_default_filename_describes_the_sheet(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["--end", "2"]) == 0
     assert (tmp_path / "apriltags-36h11-30mm-a4-0-2.pdf").exists()
+
+
+def test_manifest_flag_with_no_path_derives_one_from_the_output(tmp_path):
+    import json
+
+    code, path = run(tmp_path, "--end", "2")
+    assert code == 0
+    code, path = run(tmp_path, "--end", "2", "--manifest")
+    assert code == 0
+    manifest_path = path.with_suffix(".manifest.json")
+    assert manifest_path.exists()
+    data = json.loads(manifest_path.read_text())
+    assert sorted(t["id"] for t in data["tags"]) == [0, 1, 2]
+
+
+def test_manifest_flag_with_explicit_path(tmp_path):
+    import json
+
+    manifest_path = tmp_path / "positions.json"
+    code, _ = run(tmp_path, "--end", "2", "--manifest", str(manifest_path))
+    assert code == 0
+    assert manifest_path.exists()
+    data = json.loads(manifest_path.read_text())
+    assert len(data["tags"]) == 3

@@ -211,8 +211,10 @@ def test_every_page_carries_the_header(tmp_path):
     text = open(path, "rb").read().decode("latin-1")
     assert pages == 2
     assert text.count("PRINT AT 100%") == 2
-    assert text.count("page 1 of 2") == 1
-    assert text.count("page 2 of 2") == 1
+    # page-of-total appears twice per page: once bold in the header, once in
+    # the footer, so each page's marker shows up twice in the raw stream.
+    assert text.count("page 1 of 2") == 2
+    assert text.count("page 2 of 2") == 2
 
 
 def test_labels_name_every_tag(tmp_path):

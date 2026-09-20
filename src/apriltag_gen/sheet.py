@@ -75,6 +75,17 @@ def draw_tag(pdf, family, tag_id, x_mm, y_mm, size_mm):
     pdf.restoreState()
 
 
+def tag_footprint(grid, column, row, gap_mm, tag_mm):
+    """The black square's (x_mm, y_mm) bottom-left corner for a grid slot.
+
+    Single source of truth for where a tag lands, shared by `draw_block`
+    and the position manifest so the two cannot disagree.
+    """
+    left = grid.origin_x_mm + column * grid.pitch_x_mm
+    top = grid.top_y_mm - row * grid.pitch_y_mm
+    return left + gap_mm, top - gap_mm - tag_mm
+
+
 def draw_block(pdf, family, tag_id, grid, column, row, tag_mm, gap_mm,
                label=True, guides=True):
     """Draw one grid cell: cut guide, tag, caption."""
@@ -93,7 +104,8 @@ def draw_block(pdf, family, tag_id, grid, column, row, tag_mm, gap_mm,
         )
         pdf.restoreState()
 
-    draw_tag(pdf, family, tag_id, left + gap_mm, top - gap_mm - tag_mm, tag_mm)
+    tag_x, tag_y = tag_footprint(grid, column, row, gap_mm, tag_mm)
+    draw_tag(pdf, family, tag_id, tag_x, tag_y, tag_mm)
 
     if label:
         pdf.setFillGray(0.0)
@@ -178,7 +190,7 @@ def draw_ruler(pdf, x_mm, y_mm, width_mm):
 
 
 def draw_header(pdf, page_mm, margin_mm, family, tag_mm, paper_name,
-                first_id, last_id):
+                first_id, last_id, page_number, page_total):
     page_w, page_h = page_mm
     top = page_h - margin_mm
     pdf.saveState()
@@ -187,7 +199,8 @@ def draw_header(pdf, page_mm, margin_mm, family, tag_mm, paper_name,
     pdf.drawString(
         mm_to_pt(margin_mm), mm_to_pt(top - 3.2),
         f"AprilTag {family.removeprefix('tag')} — {tag_mm:g} mm black square "
-        f"— ids {first_id}–{last_id} — {paper_name}",
+        f"— ids {first_id}–{last_id} — {paper_name} "
+        f"— page {page_number} of {page_total}",
     )
     pdf.setFont("Helvetica", 7)
     pdf.drawString(
@@ -246,7 +259,7 @@ def build_pdf(path, family, tag_ids, tag_mm, gap_mm, margin_mm, page_mm,
     for index, ids in enumerate(pages):
         grid = first_grid if index == 0 else other_grid
         draw_header(pdf, page_mm, margin_mm, family, tag_mm, paper_name,
-                    ids[0], ids[-1])
+                    ids[0], ids[-1], index + 1, len(pages))
         if index == 0 and ruler:
             draw_ruler(pdf, margin_mm, page_mm[1] - margin_mm - HEADER_HEIGHT_MM,
                        page_mm[0] - 2 * margin_mm)

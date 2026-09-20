@@ -1,0 +1,67 @@
+"""Per-tag real-world position manifest, alongside a generated PDF.
+
+Positions are the black square's centre, in millimetres, in the same frame
+`sheet.py` draws in: (0, 0) at the bottom-left corner of the page, y
+increasing upward (PDF convention), the same axis a ruler laid on the
+printed page's bottom-left corner would read.
+
+`size_mm` is the nominal design size the sheet was generated at, not a
+measured one — printers can still rescale a page, which is exactly what the
+ruler on page 1 is for.
+"""
+
+import json
+from dataclasses import asdict, dataclass
+
+from .sheet import paginate, tag_footprint
+
+
+@dataclass(frozen=True)
+class TagPosition:
+    id: int
+    page: int
+    center_x_mm: float
+    center_y_mm: float
+    size_mm: float
+
+
+def build_manifest(family, tag_ids, tag_mm, gap_mm, page_mm, paper_name,
+                    first_grid, other_grid):
+    """Compute every tag's page and page-relative centre position.
+
+    Reuses `paginate` and `tag_footprint` — the same functions
+    `sheet.build_pdf` draws with — so a tag's manifest entry cannot drift
+    from where it was actually drawn.
+    """
+    pages = paginate(tag_ids, first_grid.capacity, other_grid.capacity)
+    tags = []
+    for page_index, ids in enumerate(pages):
+        grid = first_grid if page_index == 0 else other_grid
+        for slot, tag_id in enumerate(ids):
+            column, row = slot % grid.columns, slot // grid.columns
+            x_mm, y_mm = tag_footprint(grid, column, row, gap_mm, tag_mm)
+            tags.append(TagPosition(
+                id=tag_id,
+                page=page_index + 1,
+                center_x_mm=x_mm + tag_mm / 2.0,
+                center_y_mm=y_mm + tag_mm / 2.0,
+                size_mm=tag_mm,
+            ))
+    return {
+        "family": family,
+        "tag_mm": tag_mm,
+        "paper": paper_name,
+        "page_mm": list(page_mm),
+        "page_count": len(pages),
+        "origin": (
+            "page bottom-left corner, millimetres, y up (PDF convention); "
+            "each tag's x/y is its black square's centre"
+        ),
+        "tags": [asdict(t) for t in tags],
+    }
+
+
+def write_manifest(path, manifest):
+    with open(path, "w") as f:
+        json.dump(manifest, f, indent=2)
+        f.write("\n")

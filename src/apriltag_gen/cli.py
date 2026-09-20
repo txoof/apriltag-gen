@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from . import manifest as manifest_mod
 from . import paper, sheet, tags
 from .units import parse_length
 
@@ -71,6 +72,12 @@ def build_parser():
     )
     parser.add_argument("-o", "--output", default=None,
                         help="output PDF path (default: derived from options)")
+    parser.add_argument(
+        "-m", "--manifest", nargs="?", const=True, default=None,
+        help="also write a JSON position manifest (each tag's real-world "
+             "x/y/size in mm); with no path, derived from the output PDF's "
+             "name",
+    )
     parser.add_argument("--no-labels", dest="labels", action="store_false",
                         help="omit the id caption under each tag")
     parser.add_argument("--no-cut-guides", dest="guides", action="store_false",
@@ -171,6 +178,19 @@ def main(argv=None):
         f"{other_grid.columns}x{other_grid.rows}={other_grid.capacity}; "
         f"gap {gap_mm:.2f} mm, cell {tag_mm / cells:.3f} mm"
     )
+
+    if args.manifest is not None:
+        manifest_path = (
+            output.with_suffix(".manifest.json")
+            if args.manifest is True else Path(args.manifest)
+        )
+        built = manifest_mod.build_manifest(
+            family, tag_ids, tag_mm, gap_mm, page_mm, paper_name,
+            first_grid, other_grid,
+        )
+        manifest_mod.write_manifest(manifest_path, built)
+        print(f"  manifest: {manifest_path} ({len(built['tags'])} tags)")
+
     return 0
 
 

@@ -28,6 +28,7 @@ one page.
 | `--landscape` | rotate the page |
 | `--margin`, `--gap` | page margin, and whitespace around each tag |
 | `--no-labels`, `--no-cut-guides`, `--no-ruler` | drop the decorations |
+| `-m, --manifest [PATH]` | also write a JSON manifest of each tag's real-world x/y/size in mm (default path: the output PDF's name with `.manifest.json`) |
 | `-o, --output` | output path (default derived from the options) |
 
 ## What "30 mm" measures
@@ -50,6 +51,31 @@ here is the number you feed the detector.
 quiet zone the detector expects. Neighbouring tags are therefore two gaps
 apart. Raising it costs tags per page; lowering it below one cell risks
 detection failures.
+
+## Position manifest
+
+`--manifest` writes a JSON file alongside the PDF with every tag's real-world
+position, so a consumer doesn't need to reverse-engineer the PDF to find out
+where a tag actually landed:
+
+```json
+{
+  "family": "tag36h11",
+  "tag_mm": 30.0,
+  "paper": "a4",
+  "page_mm": [210.0, 297.0],
+  "page_count": 1,
+  "origin": "page bottom-left corner, millimetres, y up (PDF convention); ...",
+  "tags": [
+    {"id": 0, "page": 1, "center_x_mm": 30.0, "center_y_mm": 224.25, "size_mm": 30.0}
+  ]
+}
+```
+
+Position is each tag's black-square **centre**, in millimetres, with (0, 0)
+at the page's bottom-left corner and y increasing upward — the same frame
+`sheet.py` draws in. `size_mm` is the nominal design size, not a measured
+one; check it against a real ruler on page 1 before trusting it.
 
 ## Printing
 
