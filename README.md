@@ -80,6 +80,15 @@ at the page's bottom-left corner and y increasing upward — the same frame
 `sheet.py` draws in. `size_mm` is the nominal design size, not a measured
 one; check it against a real ruler on page 1 before trusting it.
 
+## Examples
+
+`examples/` has real output from the commands above:
+
+| file | from |
+| --- | --- |
+| `apriltags-36h11-30mm-a4-0-3-corner-set-a.pdf` (+ `.manifest.json`) | `apriltag-gen --title "Corner Set A" --end 3 --manifest` |
+| `apriltags-25h9-25.4mm-letter-0-1-bench-test.pdf` | `apriltag-gen -f 25h9 -s 1in -U --title "Bench Test" --end 1` |
+
 ## Printing
 
 Print at 100% / actual size. Turn off "fit to page", "shrink oversized pages"
