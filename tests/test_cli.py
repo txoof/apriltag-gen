@@ -89,6 +89,15 @@ def test_family_without_the_tag_prefix(tmp_path, capsys):
     assert "tag25h9" in capsys.readouterr().out
 
 
+def test_bare_help_points_to_subcommand_help(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["--help"])
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert "export-scad" in out
+    assert "generate --help" in out and "export-scad --help" in out
+
+
 def test_list_families(capsys):
     assert cli.main(["--list-families"]) == 0
     out = capsys.readouterr().out

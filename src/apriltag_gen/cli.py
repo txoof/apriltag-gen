@@ -1,6 +1,7 @@
 """Command line entry point."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -30,7 +31,14 @@ def _add_range_args(parser, end_help):
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="apriltag-gen",
-        description="Generate a print-ready PDF of true-to-size AprilTags.",
+        description=(
+            "Generate a print-ready PDF of true-to-size AprilTags, or export "
+            "their payload bits for OpenSCAD. Bare options with no subcommand "
+            "name default to 'generate', so old invocations keep working -- "
+            "but that also means this top-level --help cannot show either "
+            "subcommand's own flags. Run 'apriltag-gen generate --help' or "
+            "'apriltag-gen export-scad --help' for those."
+        ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "examples:\n"
@@ -126,6 +134,19 @@ def _build_generate_parser(parser):
     return parser
 
 
+def _check_start(family, start, highest):
+    """Shared by both subcommands so a wording change can't drift between them."""
+    if start < 0 or start > highest:
+        raise ValueError(f"--start must be within 0..{highest} for {family}")
+
+
+def _check_end(family, start, end, highest):
+    if end < start:
+        raise ValueError("--end must not be less than --start")
+    if end > highest:
+        raise ValueError(f"--end {end} exceeds the last {family} id ({highest})")
+
+
 def resolve_paper(args):
     if args.a_series is not None:
         return f"a{str(args.a_series).lower().removeprefix('a')}"
@@ -151,7 +172,7 @@ def default_scad_output(family, first, last):
 
 def _format_bit_matrix(rows):
     return "[" + ", ".join(
-        "[" + ",".join(str(bit) for bit in row) + "]" for row in rows
+        json.dumps(row, separators=(",", ":")) for row in rows
     ) + "]"
 
 
@@ -194,24 +215,12 @@ def main(argv=None):
 def run_export_scad(args):
     try:
         family = tags.normalise_family(args.family)
+        highest = tags.max_id(family)
+        _check_start(family, args.start, highest)
+        end = args.start if args.end is None else args.end
+        _check_end(family, args.start, end, highest)
     except ValueError as error:
         print(f"apriltag-gen: {error}", file=sys.stderr)
-        return 2
-
-    highest = tags.max_id(family)
-    if args.start < 0 or args.start > highest:
-        print(f"apriltag-gen: --start must be within 0..{highest} for {family}",
-              file=sys.stderr)
-        return 2
-
-    end = args.start if args.end is None else args.end
-    if end < args.start:
-        print("apriltag-gen: --end must not be less than --start",
-              file=sys.stderr)
-        return 2
-    if end > highest:
-        print(f"apriltag-gen: --end {end} exceeds the last {family} id "
-              f"({highest})", file=sys.stderr)
         return 2
 
     tag_ids = list(range(args.start, end + 1))
@@ -241,6 +250,8 @@ def run_generate(args):
         margin_mm = parse_length(args.margin)
         paper_name = resolve_paper(args)
         page_mm = paper.page_size(paper_name, landscape=args.landscape)
+        highest = tags.max_id(family)
+        _check_start(family, args.start, highest)
     except ValueError as error:
         print(f"apriltag-gen: {error}", file=sys.stderr)
         return 2
@@ -250,12 +261,6 @@ def run_generate(args):
 
     cells = len(tags.tag_bits(family, 0))
     gap_mm = parse_length(args.gap) if args.gap else tag_mm / cells
-
-    highest = tags.max_id(family)
-    if args.start < 0 or args.start > highest:
-        print(f"apriltag-gen: --start must be within 0..{highest} for {family}",
-              file=sys.stderr)
-        return 2
 
     if args.end is None:
         reserved = sheet.header_reserved_mm(title) + (
@@ -271,13 +276,10 @@ def run_generate(args):
     else:
         end = args.end
 
-    if end < args.start:
-        print("apriltag-gen: --end must not be less than --start",
-              file=sys.stderr)
-        return 2
-    if end > highest:
-        print(f"apriltag-gen: --end {end} exceeds the last {family} id "
-              f"({highest})", file=sys.stderr)
+    try:
+        _check_end(family, args.start, end, highest)
+    except ValueError as error:
+        print(f"apriltag-gen: {error}", file=sys.stderr)
         return 2
 
     tag_ids = list(range(args.start, end + 1))
