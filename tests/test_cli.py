@@ -179,6 +179,12 @@ def test_export_scad_decodes_id_0_against_the_published_codeword(tmp_path):
     assert array[0] == expected
 
 
+def test_export_scad_unwritable_output_exits_with_2_and_says_why(tmp_path, capsys):
+    code = cli.main(["export-scad", "--end", "0", "-o", str(tmp_path / "missing" / "out.scad")])
+    assert code == 2
+    assert "cannot write" in capsys.readouterr().err
+
+
 def test_export_scad_default_filename_follows_the_range_naming_pattern(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["export-scad", "--start", "450", "--end", "451"]) == 0
@@ -197,11 +203,15 @@ def test_export_scad_is_a_single_array_indexed_from_zero(tmp_path):
     assert array[451] == [list(row) for row in tags.payload_bits("36h11", 451)]
 
 
-def test_export_scad_variable_name_follows_family(tmp_path):
+def test_export_scad_variable_name_and_payload_shape_follow_family(tmp_path):
     output = tmp_path / "tags.scad"
     code = cli.main(["export-scad", "-f", "25h9", "--end", "0", "-o", str(output)])
     assert code == 0
-    assert "TAG_25H9_BITS = [" in output.read_text()
+
+    array = _read_family_bits(output, var_name="TAG_25H9_BITS")
+    expected = [list(row) for row in tags.payload_bits("25h9", 0)]
+    assert len(expected) == 5 and len(expected[0]) == 5  # 25h9's own 5x5 payload
+    assert array == [expected]
 
 
 def test_manifest_flag_with_explicit_path(tmp_path):

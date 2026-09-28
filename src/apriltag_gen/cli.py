@@ -14,6 +14,8 @@ DEFAULT_SIZE = "30mm"
 DEFAULT_PAPER = "a4"
 DEFAULT_MARGIN = "10mm"
 
+_COMMANDS = ("generate", "export-scad")
+
 
 def _add_range_args(parser, end_help):
     parser.add_argument(
@@ -40,15 +42,15 @@ def build_parser():
             "  apriltag-gen export-scad --start 450 --end 451\n"
         ),
     )
-    subparsers = parser.add_subparsers(dest="command")
+    subparsers = parser.add_subparsers(dest="command", required=True)
 
     generate = subparsers.add_parser(
-        "generate", help="Generate a print-ready PDF sheet of tags (default)",
+        _COMMANDS[0], help="Generate a print-ready PDF sheet of tags (default)",
     )
     _build_generate_parser(generate)
 
     export_scad = subparsers.add_parser(
-        "export-scad",
+        _COMMANDS[1],
         help="Export decoded tag payload bits as an OpenSCAD file",
     )
     _add_range_args(
@@ -173,9 +175,6 @@ def _format_family_bits(family, start, end):
     return "\n".join(lines)
 
 
-_COMMANDS = ("generate", "export-scad")
-
-
 def _normalise_argv(argv):
     """Let bare options mean `generate ...`, so the old flat CLI still works."""
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -220,7 +219,11 @@ def run_export_scad(args):
         family, args.start, end
     )
 
-    output.write_text(_format_family_bits(family, args.start, end) + "\n")
+    try:
+        output.write_text(_format_family_bits(family, args.start, end) + "\n")
+    except OSError as error:
+        print(f"apriltag-gen: cannot write {output}: {error}", file=sys.stderr)
+        return 2
 
     print(f"{output}: {len(tag_ids)} tags ({args.start}..{end}) of {family}")
     return 0

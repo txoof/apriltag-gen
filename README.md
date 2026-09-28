@@ -36,10 +36,11 @@ one page.
 
 ## OpenSCAD export
 
-`export-scad` decodes each tag's 6x6 payload (border excluded) into a single
-family-scoped OpenSCAD array, `TAG_<FAMILY>_BITS`, indexed directly by tag
-id, so a consuming module can look up `TAG_36H11_BITS[id]` with no
-name-by-construction lookup and no `search()`:
+`export-scad` decodes each tag's payload (border excluded, sized per family:
+4x4 for 16h5, 5x5 for 25h9, 6x6 for 36h10/36h11) into a single family-scoped
+OpenSCAD array, `TAG_<FAMILY>_BITS`, indexed directly by tag id, so a
+consuming module can look up `TAG_36H11_BITS[id]` with no name-by-construction
+lookup and no `search()`:
 
 ```
 uv run apriltag-gen export-scad --start 450 --end 451
