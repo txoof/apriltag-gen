@@ -1,6 +1,15 @@
+import json
+import re
+
 import pytest
 
-from apriltag_gen import cli
+from apriltag_gen import cli, tags
+
+
+def _read_family_bits(path, var_name="TAG_36H11_BITS"):
+    match = re.search(rf"{re.escape(var_name)} = (\[[\s\S]*?\]);", path.read_text())
+    assert match
+    return json.loads(re.sub(r"//[^\n]*", "", match.group(1)))
 
 
 def run(tmp_path, *args, name="out.pdf"):
@@ -80,6 +89,15 @@ def test_family_without_the_tag_prefix(tmp_path, capsys):
     assert "tag25h9" in capsys.readouterr().out
 
 
+def test_bare_help_points_to_subcommand_help(capsys):
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["--help"])
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert "export-scad" in out
+    assert "generate --help" in out and "export-scad --help" in out
+
+
 def test_list_families(capsys):
     assert cli.main(["--list-families"]) == 0
     out = capsys.readouterr().out
@@ -151,6 +169,58 @@ def test_blank_title_is_ignored(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["--end", "2", "--title", "   "]) == 0
     assert (tmp_path / "apriltags-36h11-30mm-a4-0-2.pdf").exists()
+
+
+def test_export_scad_decodes_id_0_against_the_published_codeword(tmp_path):
+    # Same 0xd5d628584 codeword pinned in tests/test_tags.py, so both the
+    # PDF decode path and the OpenSCAD export path are checked against it.
+    bits = format(0xD5D628584, "036b")
+    expected = [
+        [int(bit) for bit in bits[row * 6:(row + 1) * 6]]
+        for row in range(6)
+    ]
+
+    output = tmp_path / "tag0.scad"
+    code = cli.main(["export-scad", "--end", "0", "-o", str(output)])
+    assert code == 0
+
+    array = _read_family_bits(output)
+    assert array[0] == expected
+
+
+def test_export_scad_unwritable_output_exits_with_2_and_says_why(tmp_path, capsys):
+    code = cli.main(["export-scad", "--end", "0", "-o", str(tmp_path / "missing" / "out.scad")])
+    assert code == 2
+    assert "cannot write" in capsys.readouterr().err
+
+
+def test_export_scad_default_filename_follows_the_range_naming_pattern(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["export-scad", "--start", "450", "--end", "451"]) == 0
+    assert (tmp_path / "apriltags-36h11-450-451.scad").exists()
+
+
+def test_export_scad_is_a_single_array_indexed_from_zero(tmp_path):
+    output = tmp_path / "tags.scad"
+    code = cli.main(["export-scad", "--start", "450", "--end", "451", "-o", str(output)])
+    assert code == 0
+
+    array = _read_family_bits(output)
+    assert len(array) == 452
+    assert array[:450] == [[]] * 450
+    assert array[450] == [list(row) for row in tags.payload_bits("36h11", 450)]
+    assert array[451] == [list(row) for row in tags.payload_bits("36h11", 451)]
+
+
+def test_export_scad_variable_name_and_payload_shape_follow_family(tmp_path):
+    output = tmp_path / "tags.scad"
+    code = cli.main(["export-scad", "-f", "25h9", "--end", "0", "-o", str(output)])
+    assert code == 0
+
+    array = _read_family_bits(output, var_name="TAG_25H9_BITS")
+    expected = [list(row) for row in tags.payload_bits("25h9", 0)]
+    assert len(expected) == 5 and len(expected[0]) == 5  # 25h9's own 5x5 payload
+    assert array == [expected]
 
 
 def test_manifest_flag_with_explicit_path(tmp_path):

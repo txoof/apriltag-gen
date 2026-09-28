@@ -57,6 +57,19 @@ def tag_bits(family, tag_id):
     )
 
 
+def payload_bits(family, tag_id):
+    """Return the interior payload as rows of 0/1 ints, border excluded.
+
+    1 = white cell, 0 = black cell -- the codeword's own bit convention (see
+    the tag36h11 id 0 codeword 0xd5d628584 pinned in the test suite).
+    """
+    rows = tag_bits(family, tag_id)
+    return tuple(
+        tuple(0 if cell == "#" else 1 for cell in row[1:-1])
+        for row in rows[1:-1]
+    )
+
+
 def black_runs(rows):
     """Yield (row_index, start_col, length) for each horizontal run of black.
 

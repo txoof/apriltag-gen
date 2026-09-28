@@ -34,6 +34,35 @@ one page.
 | `-t, --title` | optional title printed at the top of every page, and slugified into the default output filename |
 | `-o, --output` | output path (default derived from the options) |
 
+## OpenSCAD export
+
+`export-scad` decodes each tag's payload (border excluded, sized per family:
+4x4 for 16h5, 5x5 for 25h9, 6x6 for 36h10/36h11) into a single family-scoped
+OpenSCAD array, `TAG_<FAMILY>_BITS`, indexed directly by tag id, so a
+consuming module can look up `TAG_36H11_BITS[id]` with no name-by-construction
+lookup and no `search()`:
+
+```
+uv run apriltag-gen export-scad --start 450 --end 451
+# -> apriltags-36h11-450-451.scad
+uv run apriltag-gen export-scad -f 25h9 --start 0 --end 0 -o tag0.scad
+```
+
+It takes the same tag range flags as `generate` (`-f/--family`, `--start`,
+`--end`) plus `-o/--output`; `--end` defaults to `--start` if omitted. The
+array always runs from index 0 to `--end`; any id below `--start` is a `[]`
+placeholder so the real ids' indices still line up. Each tag's entry is 0/1
+ints, `1` = white cell, `0` = black cell:
+
+```scad
+TAG_36H11_BITS = [
+  [], // id 0 -- below --start, left empty
+  ...
+  [[1,1,0,0,1,1], [1,0,1,0,1,0], [0,1,0,0,1,1], [0,0,0,0,1,0], [1,0,1,1,1,1], [1,1,0,1,1,0]], // id 450
+  [[1,0,0,1,0,1], [0,1,0,1,0,1], [0,0,0,0,1,0], [1,1,1,1,1,0], [0,1,1,1,0,0], [0,0,0,1,1,0]], // id 451
+];
+```
+
 ## What "30 mm" measures
 
 The **black outer square**, not the white margin around it. That is the

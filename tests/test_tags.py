@@ -76,6 +76,15 @@ def test_black_runs_cover_every_black_cell_exactly_once():
     assert covered == expected
 
 
+def test_payload_bits_matches_the_published_codeword():
+    bits = format(0xD5D628584, "036b")
+    expected = tuple(
+        tuple(int(bit) for bit in bits[row * 6:(row + 1) * 6])
+        for row in range(6)
+    )
+    assert tags.payload_bits("36h11", 0) == expected
+
+
 def test_black_runs_are_merged_not_per_cell():
     rows = tags.tag_bits("36h11", 0)
     runs = list(tags.black_runs(rows))
