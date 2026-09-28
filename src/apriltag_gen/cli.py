@@ -147,11 +147,28 @@ def default_scad_output(family, first, last):
     return Path(f"apriltags-{family.removeprefix('tag')}-{first}-{last}.scad")
 
 
-def _format_bit_matrix(name, rows):
+def _format_bit_matrix(rows):
+    return "[" + ", ".join(
+        "[" + ",".join(str(bit) for bit in row) + "]" for row in rows
+    ) + "]"
+
+
+def _family_bits_var(family):
+    return f"TAG_{family.removeprefix('tag').upper()}_BITS"
+
+
+def _format_family_bits(family, start, end):
+    """A single array indexed by id, 0..end, so a consumer can index it
+    directly with no lookup-by-name and no search() for ids below --start.
+    """
+    name = _family_bits_var(family)
     lines = [f"{name} = ["]
-    for index, row in enumerate(rows):
-        suffix = "," if index < len(rows) - 1 else ""
-        lines.append("  [" + ",".join(str(bit) for bit in row) + "]" + suffix)
+    for tag_id in range(end + 1):
+        entry = (
+            "[]" if tag_id < start else _format_bit_matrix(tags.payload_bits(family, tag_id))
+        )
+        suffix = "," if tag_id < end else ""
+        lines.append(f"  {entry}{suffix} // id {tag_id}")
     lines.append("];")
     return "\n".join(lines)
 
@@ -203,11 +220,7 @@ def run_export_scad(args):
         family, args.start, end
     )
 
-    blocks = [
-        _format_bit_matrix(f"TAG_{tag_id}_BITS", tags.payload_bits(family, tag_id))
-        for tag_id in tag_ids
-    ]
-    output.write_text("\n\n".join(blocks) + "\n")
+    output.write_text(_format_family_bits(family, args.start, end) + "\n")
 
     print(f"{output}: {len(tag_ids)} tags ({args.start}..{end}) of {family}")
     return 0

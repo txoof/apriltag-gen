@@ -36,10 +36,10 @@ one page.
 
 ## OpenSCAD export
 
-`export-scad` decodes each tag's 6x6 payload (border excluded) into an
-OpenSCAD-readable bit matrix, one `TAG_<id>_BITS` array per tag id, so a
-model can generate its own tag geometry (e.g. engraving) instead of
-importing a raster:
+`export-scad` decodes each tag's 6x6 payload (border excluded) into a single
+family-scoped OpenSCAD array, `TAG_<FAMILY>_BITS`, indexed directly by tag
+id, so a consuming module can look up `TAG_36H11_BITS[id]` with no
+name-by-construction lookup and no `search()`:
 
 ```
 uv run apriltag-gen export-scad --start 450 --end 451
@@ -48,17 +48,17 @@ uv run apriltag-gen export-scad -f 25h9 --start 0 --end 0 -o tag0.scad
 ```
 
 It takes the same tag range flags as `generate` (`-f/--family`, `--start`,
-`--end`) plus `-o/--output`; `--end` defaults to `--start` if omitted. Each
-array is 0/1 ints, `1` = white cell, `0` = black cell:
+`--end`) plus `-o/--output`; `--end` defaults to `--start` if omitted. The
+array always runs from index 0 to `--end`; any id below `--start` is a `[]`
+placeholder so the real ids' indices still line up. Each tag's entry is 0/1
+ints, `1` = white cell, `0` = black cell:
 
 ```scad
-TAG_450_BITS = [
-  [1,1,0,0,1,1],
-  [1,0,1,0,1,0],
-  [0,1,0,0,1,1],
-  [0,0,0,0,1,0],
-  [1,0,1,1,1,1],
-  [1,1,0,1,1,0]
+TAG_36H11_BITS = [
+  [], // id 0 -- below --start, left empty
+  ...
+  [[1,1,0,0,1,1], [1,0,1,0,1,0], [0,1,0,0,1,1], [0,0,0,0,1,0], [1,0,1,1,1,1], [1,1,0,1,1,0]], // id 450
+  [[1,0,0,1,0,1], [0,1,0,1,0,1], [0,0,0,0,1,0], [1,1,1,1,1,0], [0,1,1,1,0,0], [0,0,0,1,1,0]], // id 451
 ];
 ```
 

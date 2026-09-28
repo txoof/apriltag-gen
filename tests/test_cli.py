@@ -3,7 +3,13 @@ import re
 
 import pytest
 
-from apriltag_gen import cli
+from apriltag_gen import cli, tags
+
+
+def _read_family_bits(path, var_name="TAG_36H11_BITS"):
+    match = re.search(rf"{re.escape(var_name)} = (\[[\s\S]*?\]);", path.read_text())
+    assert match
+    return json.loads(re.sub(r"//[^\n]*", "", match.group(1)))
 
 
 def run(tmp_path, *args, name="out.pdf"):
@@ -169,16 +175,33 @@ def test_export_scad_decodes_id_0_against_the_published_codeword(tmp_path):
     code = cli.main(["export-scad", "--end", "0", "-o", str(output)])
     assert code == 0
 
-    contents = output.read_text()
-    match = re.search(r"TAG_0_BITS = (\[[\s\S]*?\]);", contents)
-    assert match
-    assert json.loads(match.group(1)) == expected
+    array = _read_family_bits(output)
+    assert array[0] == expected
 
 
 def test_export_scad_default_filename_follows_the_range_naming_pattern(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["export-scad", "--start", "450", "--end", "451"]) == 0
     assert (tmp_path / "apriltags-36h11-450-451.scad").exists()
+
+
+def test_export_scad_is_a_single_array_indexed_from_zero(tmp_path):
+    output = tmp_path / "tags.scad"
+    code = cli.main(["export-scad", "--start", "450", "--end", "451", "-o", str(output)])
+    assert code == 0
+
+    array = _read_family_bits(output)
+    assert len(array) == 452
+    assert array[:450] == [[]] * 450
+    assert array[450] == [list(row) for row in tags.payload_bits("36h11", 450)]
+    assert array[451] == [list(row) for row in tags.payload_bits("36h11", 451)]
+
+
+def test_export_scad_variable_name_follows_family(tmp_path):
+    output = tmp_path / "tags.scad"
+    code = cli.main(["export-scad", "-f", "25h9", "--end", "0", "-o", str(output)])
+    assert code == 0
+    assert "TAG_25H9_BITS = [" in output.read_text()
 
 
 def test_manifest_flag_with_explicit_path(tmp_path):
