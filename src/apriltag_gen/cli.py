@@ -15,6 +15,16 @@ DEFAULT_PAPER = "a4"
 DEFAULT_MARGIN = "10mm"
 
 
+def _add_range_args(parser, end_help):
+    parser.add_argument(
+        "-f", "--family", default=DEFAULT_FAMILY,
+        help=f"tag family, e.g. 36h11 or tag36h11 (default: {DEFAULT_FAMILY})",
+    )
+    parser.add_argument("--start", type=int, default=0,
+                        help="first tag id (default: 0)")
+    parser.add_argument("--end", type=int, default=None, help=end_help)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="apriltag-gen",
@@ -27,22 +37,41 @@ def build_parser():
             "  apriltag-gen --start 0 --end 99       "
             "ids 0 to 99 over as many pages as needed\n"
             "  apriltag-gen -f 25h9 -s 1in -p letter -o tags.pdf\n"
+            "  apriltag-gen export-scad --start 450 --end 451\n"
         ),
     )
-    parser.add_argument(
-        "-f", "--family", default=DEFAULT_FAMILY,
-        help=f"tag family, e.g. 36h11 or tag36h11 (default: {DEFAULT_FAMILY})",
+    subparsers = parser.add_subparsers(dest="command")
+
+    generate = subparsers.add_parser(
+        "generate", help="Generate a print-ready PDF sheet of tags (default)",
+    )
+    _build_generate_parser(generate)
+
+    export_scad = subparsers.add_parser(
+        "export-scad",
+        help="Export decoded tag payload bits as an OpenSCAD file",
+    )
+    _add_range_args(
+        export_scad,
+        end_help="last tag id, inclusive (default: same as --start)",
+    )
+    export_scad.add_argument(
+        "-o", "--output", default=None,
+        help="output .scad path (default: derived from family and id range)",
+    )
+
+    return parser
+
+
+def _build_generate_parser(parser):
+    _add_range_args(
+        parser,
+        end_help="last tag id, inclusive (default: however many fill one page)",
     )
     parser.add_argument(
         "-s", "--size", default=DEFAULT_SIZE,
         help="width of the black outer square, e.g. 30mm, 1.5in "
              f"(default: {DEFAULT_SIZE}); a bare number is millimetres",
-    )
-    parser.add_argument("--start", type=int, default=0,
-                        help="first tag id (default: 0)")
-    parser.add_argument(
-        "--end", type=int, default=None,
-        help="last tag id, inclusive (default: however many fill one page)",
     )
 
     group = parser.add_mutually_exclusive_group()
@@ -114,9 +143,77 @@ def default_output(family, tag_mm, paper_name, first, last, title=None):
     return Path(f"{stem}.pdf")
 
 
-def main(argv=None):
-    args = build_parser().parse_args(argv)
+def default_scad_output(family, first, last):
+    return Path(f"apriltags-{family.removeprefix('tag')}-{first}-{last}.scad")
 
+
+def _format_bit_matrix(name, rows):
+    lines = [f"{name} = ["]
+    for index, row in enumerate(rows):
+        suffix = "," if index < len(rows) - 1 else ""
+        lines.append("  [" + ",".join(str(bit) for bit in row) + "]" + suffix)
+    lines.append("];")
+    return "\n".join(lines)
+
+
+_COMMANDS = ("generate", "export-scad")
+
+
+def _normalise_argv(argv):
+    """Let bare options mean `generate ...`, so the old flat CLI still works."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and (argv[0] in _COMMANDS or argv[0] in ("-h", "--help")):
+        return argv
+    return ["generate", *argv]
+
+
+def main(argv=None):
+    args = build_parser().parse_args(_normalise_argv(argv))
+
+    if args.command == "export-scad":
+        return run_export_scad(args)
+    return run_generate(args)
+
+
+def run_export_scad(args):
+    try:
+        family = tags.normalise_family(args.family)
+    except ValueError as error:
+        print(f"apriltag-gen: {error}", file=sys.stderr)
+        return 2
+
+    highest = tags.max_id(family)
+    if args.start < 0 or args.start > highest:
+        print(f"apriltag-gen: --start must be within 0..{highest} for {family}",
+              file=sys.stderr)
+        return 2
+
+    end = args.start if args.end is None else args.end
+    if end < args.start:
+        print("apriltag-gen: --end must not be less than --start",
+              file=sys.stderr)
+        return 2
+    if end > highest:
+        print(f"apriltag-gen: --end {end} exceeds the last {family} id "
+              f"({highest})", file=sys.stderr)
+        return 2
+
+    tag_ids = list(range(args.start, end + 1))
+    output = Path(args.output) if args.output else default_scad_output(
+        family, args.start, end
+    )
+
+    blocks = [
+        _format_bit_matrix(f"TAG_{tag_id}_BITS", tags.payload_bits(family, tag_id))
+        for tag_id in tag_ids
+    ]
+    output.write_text("\n\n".join(blocks) + "\n")
+
+    print(f"{output}: {len(tag_ids)} tags ({args.start}..{end}) of {family}")
+    return 0
+
+
+def run_generate(args):
     if args.list_families:
         for name in tags.FAMILIES:
             print(f"{name.removeprefix('tag'):8s} ids 0..{tags.max_id(name)}")

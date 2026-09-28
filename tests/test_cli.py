@@ -1,3 +1,6 @@
+import json
+import re
+
 import pytest
 
 from apriltag_gen import cli
@@ -151,6 +154,31 @@ def test_blank_title_is_ignored(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert cli.main(["--end", "2", "--title", "   "]) == 0
     assert (tmp_path / "apriltags-36h11-30mm-a4-0-2.pdf").exists()
+
+
+def test_export_scad_decodes_id_0_against_the_published_codeword(tmp_path):
+    # Same 0xd5d628584 codeword pinned in tests/test_tags.py, so both the
+    # PDF decode path and the OpenSCAD export path are checked against it.
+    bits = format(0xD5D628584, "036b")
+    expected = [
+        [int(bit) for bit in bits[row * 6:(row + 1) * 6]]
+        for row in range(6)
+    ]
+
+    output = tmp_path / "tag0.scad"
+    code = cli.main(["export-scad", "--end", "0", "-o", str(output)])
+    assert code == 0
+
+    contents = output.read_text()
+    match = re.search(r"TAG_0_BITS = (\[[\s\S]*?\]);", contents)
+    assert match
+    assert json.loads(match.group(1)) == expected
+
+
+def test_export_scad_default_filename_follows_the_range_naming_pattern(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["export-scad", "--start", "450", "--end", "451"]) == 0
+    assert (tmp_path / "apriltags-36h11-450-451.scad").exists()
 
 
 def test_manifest_flag_with_explicit_path(tmp_path):
