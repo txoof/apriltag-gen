@@ -270,6 +270,10 @@ def build_pdf(path, family, tag_ids, tag_mm, gap_mm, margin_mm, page_mm,
     pdf = canvas.Canvas(str(path), pagesize=(mm_to_pt(page_mm[0]),
                                              mm_to_pt(page_mm[1])))
     pdf.setTitle(f"AprilTag {family.removeprefix('tag')} {tag_mm:g}mm")
+    # Ask viewers to default the print dialog to 100% rather than "fit to
+    # page"; drivers report a printable area smaller than the paper, and
+    # fitting a full page into it silently shrinks every tag (~96% on A4).
+    pdf.setViewerPreference("PrintScaling", "None")
 
     for index, ids in enumerate(pages):
         grid = first_grid if index == 0 else other_grid
