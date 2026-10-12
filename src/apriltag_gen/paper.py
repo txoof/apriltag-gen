@@ -1,21 +1,32 @@
-"""Paper sizes, in millimetres (width, height) portrait."""
+"""Paper sizes, portrait.
+
+Sizes are stored in whole PostScript points, the values printer drivers
+(PPD files) use, not in exact millimetres. macOS Preview only defaults its
+print dialog to 100% when the PDF page matches its paper size exactly;
+anything else, even A4 written as 595.2756 x 841.8898 pt, gets "Scale to
+Fit", which shrinks every tag to the printer's printable area (94-96% on
+the HP LaserJets tested). The rounding moves the page edge by at most
+0.2 mm and never changes the size of anything drawn on it.
+"""
+
+from .units import MM_PER_INCH
 
 A_SERIES = {
-    "a0": (841.0, 1189.0),
-    "a1": (594.0, 841.0),
-    "a2": (420.0, 594.0),
-    "a3": (297.0, 420.0),
-    "a4": (210.0, 297.0),
-    "a5": (148.0, 210.0),
-    "a6": (105.0, 148.0),
+    "a0": (2384, 3370),
+    "a1": (1684, 2384),
+    "a2": (1191, 1684),
+    "a3": (842, 1191),
+    "a4": (595, 842),
+    "a5": (420, 595),
+    "a6": (297, 420),
 }
 
-# The 8.5x11 inch family and its relatives.
+# The 8.5x11 inch family and its relatives; whole inches are whole points.
 US_SERIES = {
-    "letter": (215.9, 279.4),      # 8.5 x 11 in
-    "half-letter": (139.7, 215.9),  # 5.5 x 8.5 in
-    "legal": (215.9, 355.6),        # 8.5 x 14 in
-    "tabloid": (279.4, 431.8),      # 11 x 17 in
+    "letter": (612, 792),       # 8.5 x 11 in
+    "half-letter": (396, 612),  # 5.5 x 8.5 in
+    "legal": (612, 1008),       # 8.5 x 14 in
+    "tabloid": (792, 1224),     # 11 x 17 in
 }
 
 SIZES = {**A_SERIES, **US_SERIES}
@@ -30,8 +41,8 @@ ALIASES = {
 }
 
 
-def page_size(name, landscape=False):
-    """Return (width_mm, height_mm) for a paper name."""
+def page_size_pt(name, landscape=False):
+    """Return (width_pt, height_pt) for a paper name, as whole points."""
     key = name.strip().lower()
     key = ALIASES.get(key, key)
     if key not in SIZES:
@@ -40,3 +51,9 @@ def page_size(name, landscape=False):
         )
     width, height = SIZES[key]
     return (height, width) if landscape else (width, height)
+
+
+def page_size(name, landscape=False):
+    """Return (width_mm, height_mm) for a paper name."""
+    return tuple(pt * MM_PER_INCH / 72.0
+                 for pt in page_size_pt(name, landscape))

@@ -255,4 +255,10 @@ def test_labels_are_absent_when_switched_off(tmp_path):
 def test_page_media_box_matches_the_paper(tmp_path):
     path, *_ = build(tmp_path, [0])
     text = open(path, "rb").read().decode("latin-1")
-    assert "595.2756" in text and "841.8898" in text  # A4 in points
+    assert "/MediaBox [ 0 0 595 842 ]" in text  # A4 in whole points
+
+
+def test_pdf_asks_viewers_not_to_scale_when_printing(tmp_path):
+    path, *_ = build(tmp_path, [0])
+    text = open(path, "rb").read().decode("latin-1")
+    assert "/PrintScaling /None" in text
