@@ -232,3 +232,68 @@ def test_manifest_flag_with_explicit_path(tmp_path):
     assert manifest_path.exists()
     data = json.loads(manifest_path.read_text())
     assert len(data["tags"]) == 3
+
+
+def test_label_sheet_fills_one_sheet_by_default(tmp_path, capsys, label_templates):
+    code, path = run(tmp_path, "-L", "T7161")
+    assert code == 0 and path.exists()
+    out = capsys.readouterr().out
+    assert "18 tags (0..17)" in out and "1 T7161 sheet" in out
+
+
+def test_label_sheet_default_end_leaves_out_skipped_labels(tmp_path, capsys,
+                                                           label_templates):
+    run(tmp_path, "-L", "T7161", "--start", "100", "--skip", "5")
+    out = capsys.readouterr().out
+    assert "13 tags (100..112)" in out and "5 skipped" in out
+
+
+def test_label_sheet_reports_where_the_caption_went(tmp_path, capsys,
+                                                    label_templates):
+    run(tmp_path, "-L", "T7161", "-s", "25mm")
+    assert "caption under the tag" in capsys.readouterr().out
+
+
+def test_label_sheet_refuses_an_explicit_paper(tmp_path, capsys, label_templates):
+    code, _ = run(tmp_path, "-L", "T7161", "-p", "a4")
+    assert code == 2
+    assert "sets the paper" in capsys.readouterr().err
+
+
+def test_label_sheet_refuses_a_tag_that_does_not_fit(tmp_path, capsys,
+                                                     label_templates):
+    code, _ = run(tmp_path, "-L", "T7161", "-s", "40mm")
+    assert code == 2
+    assert "largest that fits" in capsys.readouterr().err
+
+
+def test_label_sheet_refuses_too_large_a_skip(tmp_path, capsys, label_templates):
+    code, _ = run(tmp_path, "-L", "T7161", "--skip", "18")
+    assert code == 2
+    assert "--skip must be within 0..17" in capsys.readouterr().err
+
+
+def test_label_sheet_unknown_part(tmp_path, capsys, label_templates):
+    code, _ = run(tmp_path, "-L", "NOPE")
+    assert code == 2
+    assert "unknown Avery label sheet" in capsys.readouterr().err
+
+
+def test_label_sheet_default_filename_names_the_part(tmp_path, monkeypatch,
+                                                     label_templates):
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["-L", "T7161", "--end", "2"]) == 0
+    assert (tmp_path / "apriltags-36h11-30mm-t7161-0-2.pdf").exists()
+
+
+def test_label_sheet_manifest_names_the_sheet(tmp_path, label_templates):
+    code, path = run(tmp_path, "-L", "T7161", "--end", "2", "-m")
+    assert code == 0
+    built = json.loads(path.with_suffix(".manifest.json").read_text())
+    assert built["label_sheet"] == "T7161" and len(built["tags"]) == 3
+
+
+def test_list_label_sheets(capsys, label_templates):
+    assert cli.main(["--list-label-sheets"]) == 0
+    out = capsys.readouterr().out
+    assert "T7161" in out and "TROUND" not in out

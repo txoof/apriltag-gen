@@ -1,4 +1,5 @@
 import re
+from pathlib import Path
 
 import pytest
 import reportlab.rl_config
@@ -38,3 +39,17 @@ def read_lines():
         ]
 
     return _read
+
+
+TEMPLATE_DIR = Path(__file__).parent / "data"
+
+
+@pytest.fixture
+def label_templates(monkeypatch):
+    """Point template lookups at the test fixture: no network, no cache."""
+    from apriltag_gen import templates
+
+    real = templates.template_paths
+    monkeypatch.setattr(templates, "template_paths",
+                        lambda directory=None: real(TEMPLATE_DIR))
+    return TEMPLATE_DIR

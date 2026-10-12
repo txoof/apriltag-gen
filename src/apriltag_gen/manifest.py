@@ -13,6 +13,7 @@ ruler on page 1 is for.
 import json
 from dataclasses import asdict, dataclass
 
+from . import labelsheet
 from .sheet import paginate, tag_footprint
 
 
@@ -65,3 +66,38 @@ def write_manifest(path, manifest):
     with open(path, "w") as f:
         json.dump(manifest, f, indent=2)
         f.write("\n")
+
+
+def build_label_manifest(family, tag_ids, tag_mm, gap_mm, sheet, margin_mm,
+                         skip):
+    """Like `build_manifest`, for one tag per label on a label sheet.
+
+    Reuses `labelsheet.label_pages` and `labelsheet.place`, the functions
+    `labelsheet.build_label_pdf` draws with.
+    """
+    pages = labelsheet.label_pages(tag_ids, sheet, skip)
+    tags = []
+    for page_index, slots in enumerate(pages):
+        for index, tag_id in slots:
+            spot = labelsheet.place(sheet, index, tag_mm, gap_mm, margin_mm,
+                                    "", label=False)
+            tags.append(TagPosition(
+                id=tag_id,
+                page=page_index + 1,
+                center_x_mm=spot.tag_x_mm + tag_mm / 2.0,
+                center_y_mm=spot.tag_y_mm + tag_mm / 2.0,
+                size_mm=tag_mm,
+            ))
+    return {
+        "family": family,
+        "tag_mm": tag_mm,
+        "paper": sheet.paper_name,
+        "label_sheet": sheet.part,
+        "page_mm": list(labelsheet.page_mm(sheet)),
+        "page_count": len(pages),
+        "origin": (
+            "page bottom-left corner, millimetres, y up (PDF convention); "
+            "each tag's x/y is its black square's centre"
+        ),
+        "tags": [asdict(t) for t in tags],
+    }
