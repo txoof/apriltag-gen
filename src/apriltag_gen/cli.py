@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from . import manifest as manifest_mod
-from . import paper, sheet, tags
+from . import labelsheet, paper, sheet, tags, templates
 from .slug import slugify
 from .units import parse_length
 
@@ -47,6 +47,7 @@ def build_parser():
             "  apriltag-gen --start 0 --end 99       "
             "ids 0 to 99 over as many pages as needed\n"
             "  apriltag-gen -f 25h9 -s 1in -p letter -o tags.pdf\n"
+            "  apriltag-gen -L L7161 -s 30mm --end 17   one tag per label\n"
             "  apriltag-gen export-scad --start 450 --end 451\n"
         ),
     )
@@ -131,6 +132,35 @@ def _build_generate_parser(parser):
                         help="omit the measuring scale on page 1")
     parser.add_argument("--list-families", action="store_true",
                         help="print the families and their id ranges, then exit")
+
+    labels = parser.add_argument_group(
+        "label sheets",
+        "One tag per label on a die-cut Avery sheet. Layouts come from the "
+        "gLabels template database, downloaded once on first use.",
+    )
+    labels.add_argument(
+        "-L", "--label-sheet", metavar="PART", default=None,
+        help="Avery product code, e.g. L7161 or 5160; sets the paper, so "
+             "--paper, -A, -U and --landscape do not apply",
+    )
+    labels.add_argument(
+        "--label-margin", default=f"{labelsheet.DEFAULT_LABEL_MARGIN_MM:g}mm",
+        help="safety margin inside each label edge, for paper-feed slop and "
+             "template error (default: %(default)s)",
+    )
+    labels.add_argument(
+        "--skip", type=int, default=0,
+        help="labels already used on the first sheet; tags start after them "
+             "(default: 0)",
+    )
+    labels.add_argument(
+        "--label-outlines", action="store_true",
+        help="draw every label's outline, for a test print on plain paper",
+    )
+    labels.add_argument(
+        "--list-label-sheets", action="store_true",
+        help="print the Avery sheets that can be used, then exit",
+    )
     return parser
 
 
@@ -238,11 +268,110 @@ def run_export_scad(args):
     return 0
 
 
+def _paper_was_given(args):
+    return (args.paper is not None or args.a_series is not None
+            or args.us_letter or args.landscape)
+
+
+def run_list_label_sheets():
+    try:
+        sheets = templates.list_label_sheets()
+    except ValueError as error:
+        print(f"apriltag-gen: {error}", file=sys.stderr)
+        return 2
+    for found in sheets:
+        print(f"{found.part:12s} {found.paper_name:7s} {found.capacity:3d} x "
+              f"{found.label_w_mm:5.1f} x {found.label_h_mm:5.1f} mm  "
+              f"{found.description}")
+    return 0
+
+
+def run_label_sheet(args):
+    if _paper_was_given(args):
+        print("apriltag-gen: --label-sheet sets the paper; drop --paper, -A, "
+              "-U and --landscape", file=sys.stderr)
+        return 2
+
+    try:
+        family = tags.normalise_family(args.family)
+        tag_mm = parse_length(args.size)
+        margin_mm = parse_length(args.label_margin)
+        highest = tags.max_id(family)
+        _check_start(family, args.start, highest)
+        found = templates.label_sheet(args.label_sheet)
+        if not 0 <= args.skip < found.capacity:
+            raise ValueError(
+                f"--skip must be within 0..{found.capacity - 1} for {found.part}"
+            )
+    except ValueError as error:
+        print(f"apriltag-gen: {error}", file=sys.stderr)
+        return 2
+
+    title = args.title.strip() if args.title else None
+    cells = len(tags.tag_bits(family, 0))
+    gap_mm = parse_length(args.gap) if args.gap else tag_mm / cells
+    end = (args.start + found.capacity - args.skip - 1
+           if args.end is None else args.end)
+
+    try:
+        _check_end(family, args.start, end, highest)
+    except ValueError as error:
+        print(f"apriltag-gen: {error}", file=sys.stderr)
+        return 2
+
+    tag_ids = list(range(args.start, end + 1))
+    output = Path(args.output) if args.output else default_output(
+        family, tag_mm, found.part.lower(), args.start, end, title or None
+    )
+
+    try:
+        pages, captions = labelsheet.build_label_pdf(
+            output, family, tag_ids, tag_mm, gap_mm, found, cells,
+            margin_mm=margin_mm, skip=args.skip, label=args.labels,
+            outlines=args.label_outlines,
+        )
+    except ValueError as error:
+        print(f"apriltag-gen: {error}", file=sys.stderr)
+        return 2
+
+    print(
+        f"{output}: {len(tag_ids)} tags ({args.start}..{end}) of {family} "
+        f"at {tag_mm:g} mm on {pages} {found.part} sheet(s)"
+    )
+    where = {"under": "under the tag", "right": "right of the tag",
+             "none": "left off (no room)"}
+    caption = (" and ".join(where[c] for c in sorted(captions))
+               if args.labels else "off")
+    print(
+        f"  {found.capacity} labels of {found.label_w_mm:.1f} x "
+        f"{found.label_h_mm:.1f} mm, {args.skip} skipped on sheet 1; "
+        f"margin {labelsheet.effective_margin_mm(found, margin_mm):.1f} mm, "
+        f"gap {gap_mm:.2f} mm; caption {caption}"
+    )
+
+    if args.manifest is not None:
+        manifest_path = (
+            output.with_suffix(".manifest.json")
+            if args.manifest is True else Path(args.manifest)
+        )
+        built = manifest_mod.build_label_manifest(
+            family, tag_ids, tag_mm, gap_mm, found, margin_mm, args.skip,
+        )
+        manifest_mod.write_manifest(manifest_path, built)
+        print(f"  manifest: {manifest_path} ({len(built['tags'])} tags)")
+
+    return 0
+
+
 def run_generate(args):
     if args.list_families:
         for name in tags.FAMILIES:
             print(f"{name.removeprefix('tag'):8s} ids 0..{tags.max_id(name)}")
         return 0
+    if args.list_label_sheets:
+        return run_list_label_sheets()
+    if args.label_sheet:
+        return run_label_sheet(args)
 
     try:
         family = tags.normalise_family(args.family)

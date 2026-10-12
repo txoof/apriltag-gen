@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<!-- Hand-written fixture for the tests, in the gLabels template format.
+     Values mimic real products but are not copied from gLabels. -->
+<Glabels-templates>
+
+  <!-- 3 x 6 on A4, sizes in bare points, like the 7161 family. -->
+  <Template brand="Avery" part="T7161" size="A4" _description="Test labels">
+    <Label-rectangle id="0" width="180" height="132" round="7">
+      <Layout nx="3" ny="6" x0="21" y0="25" dx="187" dy="132"/>
+    </Label-rectangle>
+  </Template>
+  <Template brand="Avery" part="L-T7161" equiv="T7161"/>
+  <Template brand="Avery" part="J-T7161" equiv="L-T7161"/>
+
+  <!-- 2 x 2 on letter, sizes in inches. -->
+  <Template brand="Avery" part="T5000" size="US-Letter" _description="Inch labels">
+    <Label-rectangle id="0" width="4in" height="2in" round="0">
+      <Layout nx="2" ny="2" x0="0.25in" y0="0.5in" dx="4in" dy="2in"/>
+    </Label-rectangle>
+  </Template>
+
+  <!-- Two layouts, listed bottom row first, sizes in mm. -->
+  <Template brand="Avery" part="T2LAY" size="A4" _description="Two layouts">
+    <Label-rectangle id="0" width="90mm" height="40mm" round="0">
+      <Layout nx="2" ny="1" x0="10mm" y0="200mm" dx="100mm" dy="40mm"/>
+      <Layout nx="2" ny="1" x0="10mm" y0="20mm" dx="100mm" dy="40mm"/>
+    </Label-rectangle>
+  </Template>
+
+  <Template brand="Avery" part="TROUND" size="A4" _description="Round labels">
+    <Label-round id="0" radius="20mm">
+      <Layout nx="4" ny="5" x0="10mm" y0="10mm" dx="50mm" dy="50mm"/>
+    </Label-round>
+  </Template>
+
+  <Template brand="Other" part="T9999" size="A4" _description="Not Avery">
+    <Label-rectangle id="0" width="90mm" height="40mm" round="0">
+      <Layout nx="1" ny="1" x0="10mm" y0="10mm" dx="0" dy="0"/>
+    </Label-rectangle>
+  </Template>
+</Glabels-templates>

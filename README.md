@@ -33,6 +33,40 @@ one page.
 | `-m, --manifest [PATH]` | also write a JSON manifest of each tag's real-world x/y/size in mm (default path: the output PDF's name with `.manifest.json`) |
 | `-t, --title` | optional title printed at the top of every page, and slugified into the default output filename |
 | `-o, --output` | output path (default derived from the options) |
+| `-L, --label-sheet`, `--label-margin`, `--skip`, `--label-outlines` | one tag per label on an Avery sheet; see [Label sheets](#label-sheets) |
+
+## Label sheets
+
+`-L/--label-sheet PART` prints one tag per label on a die-cut Avery sheet:
+
+```
+uv run apriltag-gen -L L7161 -s 30mm                     # ids 0..17, one per label
+uv run apriltag-gen -L L7161 -f 25h9 -s 20mm --start 40  # another series, another size
+uv run apriltag-gen -L L7161 --skip 5 --end 9            # first 5 labels already used
+uv run apriltag-gen -L L7161 --label-outlines            # test print on plain paper
+uv run apriltag-gen --list-label-sheets
+```
+
+Each tag is left-justified and vertically centred in its label, with its
+one-cell quiet zone and a 2 mm safety margin (`--label-margin`) inside the
+label edge for paper-feed slop. The margin is widened automatically where a
+label's rounded corners would otherwise clip it. The id caption goes under the
+tag in small print if it fits inside the margin, otherwise to the right of
+the tag; `--no-labels` drops it. A tag too big for the label is refused with
+the largest size that fits (34.2 mm of 36h11 on L7161).
+
+The page header, ruler and footer are not printed, since they would land on
+labels. `--title` only names the output file. `--manifest` works as for plain
+sheets and records the sheet in `label_sheet`.
+
+Label layouts come from the [gLabels](https://github.com/j-evins/glabels-qt)
+template database (about 300 rectangular Avery products, A4 and US Letter).
+Its templates are GPL-3.0, so they are not shipped here: on first use they are
+downloaded from a pinned gLabels commit, checked against SHA-256 digests, and
+cached in `$XDG_CACHE_HOME/apriltag-gen/` (default `~/.cache/apriltag-gen/`).
+The data is community-measured and can be a millimetre or so off Avery's own
+figures, which is what the safety margin absorbs. An error there moves a tag
+on its label but never changes its size.
 
 ## OpenSCAD export
 
