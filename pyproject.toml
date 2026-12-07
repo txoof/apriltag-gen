@@ -3,6 +3,8 @@ name = "apriltag-gen"
 version = "0.1.0"
 description = "Print-ready, true-to-size AprilTag sheets as PDF"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Aaron Ciuffo", email = "aaron.ciuffo@gmail.com" }
 ]
