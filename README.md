@@ -169,3 +169,7 @@ The geometry tests read the rectangles back out of the generated PDF and
 assert the printed sizes to within a micron, rather than trusting the layout
 arithmetic. `tests/test_tags.py` pins 36h11 id 0 against the published
 codeword `0xd5d628584` so an upstream change cannot alter what gets printed.
+
+## License
+
+MIT. See LICENSE.
